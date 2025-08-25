@@ -21,6 +21,55 @@ def get_extension_by_file_type(file_type):
     return "unknown"
 
 
+def process_message_direct_to_connect(chat: ChatService, connections: ConnectionsService, message: WhatsappMessage, existing_contact: dict):
+    """Envia mensagem diretamente para Connect quando já existe conexão ativa"""
+    try:
+        logger.info(f"Enviando mensagem diretamente para Connect - ContactId: {existing_contact.get('contactId')}")
+        
+        # Processar anexo se existir
+        if message.attachment and message.attachment.get("location"):
+            attachment_data = process_attachment(chat, connections, message)
+            # Upload do anexo para Connect
+            if attachment_data and attachment_data.get("content"):
+                upload_attachment_to_connect(chat, connections, message, attachment_data)
+        
+        # Obter texto da mensagem
+        text = message.get_text()
+        if message.transcription:
+            text = message.transcription
+            logger.info(f"Audio transcribed for Connect: {text}")
+        
+        # Enviar mensagem para Connect
+        if text:
+            newContactId, newParticipantToken, newConnectionToken = (
+                chat.send_message_with_retry_connection(
+                    text, message, existing_contact["connectionToken"]
+                )
+            )
+            
+            # Se conexão foi renovada, atualizar
+            if newContactId:
+                connections.remove_contactId(existing_contact["contactId"])
+                customer_name = message.message.get("customer_name", "NN")
+                connections.update_contact(
+                    message.phone_number,
+                    "Whatsapp",
+                    newContactId,
+                    newParticipantToken,
+                    newConnectionToken,
+                    customer_name,
+                    message.phone_number_id,
+                )
+        
+        message.reaction("💬")  # Indica que foi enviado para Connect
+        
+    except Exception as e:
+        logger.error(f"Erro ao enviar mensagem diretamente para Connect: {str(e)}")
+        # Em caso de erro, remover conexão e tentar novamente
+        connections.remove_contactId(existing_contact["contactId"])
+        process_message_with_bedrock(chat, connections, message)
+
+
 def process_attachment(chat: ChatService, connections, message: WhatsappMessage):
     """Processa anexos e prepara para análise do Bedrock"""
     contact = connections.get_contact(message.phone_number)
@@ -56,6 +105,21 @@ def process_message_with_bedrock(chat: ChatService, connections: ConnectionsServ
     """Processa mensagem primeiro com Bedrock, depois decide se encaminha para Connect"""
     
     message.mark_as_read()
+    
+    # IMPORTANTE: Verificar se já existe conexão ativa com Connect
+    existing_contact = connections.get_contact(message.phone_number)
+    if existing_contact and existing_contact.get("connectionToken"):
+        logger.info(f"Conexão encontrada para {message.phone_number}, enviando diretamente para Connect")
+        
+        # Tentar enviar para Connect, se falhar, remover conexão e processar com Bedrock
+        try:
+            process_message_direct_to_connect(chat, connections, message, existing_contact)
+            return
+        except Exception as e:
+            logger.warning(f"Erro ao enviar para Connect, conexão pode ter expirado: {str(e)}")
+            connections.remove_contactId(existing_contact["contactId"])
+            # Continuar processando com Bedrock abaixo
+    
     message.reaction("🤖")  # Indica que está sendo processado pelo AI
     
     # Processar anexo se existir
@@ -198,6 +262,14 @@ def process_message_fallback(chat: ChatService, connections: ConnectionsService,
     logger.info("Using fallback processing (original method)")
     
     message.mark_as_read()
+    
+    # IMPORTANTE: Verificar se já existe conexão ativa com Connect
+    existing_contact = connections.get_contact(message.phone_number)
+    if existing_contact and existing_contact.get("connectionToken"):
+        logger.info(f"Conexão ativa encontrada para {message.phone_number}, enviando diretamente para Connect")
+        process_message_direct_to_connect(chat, connections, message, existing_contact)
+        return
+    
     message.reaction("👀")
     
     if message.attachment and message.attachment.get("location"):

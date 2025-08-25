@@ -14,7 +14,7 @@ class Boto3_1_35_69(Construct):
 
         self.layer = _lambda.LayerVersion(
             self, "Boto3.1.35.69", code=_lambda.Code.from_asset("./layers/boto3.1.35.69.zip"),
-            compatible_runtimes = [_lambda.Runtime.PYTHON_3_10, _lambda.Runtime.PYTHON_3_11, _lambda.Runtime.PYTHON_3_13, _lambda.Runtime.PYTHON_3_12 ], 
+            compatible_runtimes = [_lambda.Runtime.PYTHON_3_10, _lambda.Runtime.PYTHON_3_11], 
             description = 'Boto3 con Social Messaging')
 
     
@@ -30,7 +30,7 @@ class TranscribeClient(Construct):
 
         self.layer = _lambda.LayerVersion(
             self, "Transcribe Streaming", code=_lambda.Code.from_asset("./layers/transcribe-client.zip"),
-            compatible_runtimes = [_lambda.Runtime.PYTHON_3_10, _lambda.Runtime.PYTHON_3_11, _lambda.Runtime.PYTHON_3_13, _lambda.Runtime.PYTHON_3_12 ], 
+            compatible_runtimes = [_lambda.Runtime.PYTHON_3_10, _lambda.Runtime.PYTHON_3_11], 
             description = 'Transcribe Streaming')
 
 
@@ -41,6 +41,6 @@ class RequestsLayer(Construct):
 
         self.layer = _lambda.LayerVersion(
             self, "Requests Library", code=_lambda.Code.from_asset("./layers/requests.zip"),
-            compatible_runtimes = [_lambda.Runtime.PYTHON_3_10, _lambda.Runtime.PYTHON_3_11, _lambda.Runtime.PYTHON_3_13, _lambda.Runtime.PYTHON_3_12 ], 
+            compatible_runtimes = [_lambda.Runtime.PYTHON_3_10, _lambda.Runtime.PYTHON_3_11], 
             description = 'Requests HTTP Library')
     

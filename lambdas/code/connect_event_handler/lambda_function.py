@@ -26,9 +26,25 @@ def process_message(message_attributes, message):
 def process_event(message_attributes, message):
     message_type = message_attributes['ContentType']['Value']
     if(message_type == 'application/vnd.amazonaws.connect.event.participant.left' or message_type == 'application/vnd.amazonaws.connect.event.chat.ended'):
-        print('participant left')
+        print('Chat ended - cleaning up connection')
         contactId = message['InitialContactId']
-        # connections.remove_contactId(contactId) # Optional
+        
+        # IMPORTANTE: Remover conexão quando chat encerra
+        try:
+            connections.remove_contactId(contactId)
+            print(f'Connection removed for contactId: {contactId}')
+        except Exception as e:
+            print(f'Error removing connection: {str(e)}')
+        
+        # Opcional: Enviar mensagem de despedida para o cliente
+        try:
+            customer = connections.get_customer(contactId)
+            if customer:
+                phone = customer['customerId']
+                systemNumber = customer['systemNumber']
+                send_whatsapp_text("Obrigado pelo contato! Se precisar de mais alguma coisa, é só enviar uma mensagem. 😊", phone, systemNumber)
+        except Exception as e:
+            print(f'Error sending goodbye message: {str(e)}')
     
 def process_attachment(message_attributes, message):
     contactId = message['ContactId']
